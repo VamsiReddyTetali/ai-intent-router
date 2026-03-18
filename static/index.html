@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>AI Intent Router</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-900 text-gray-100 min-h-screen p-8 font-sans">
+    <div class="max-w-4xl mx-auto">
+        <header class="flex justify-between items-center mb-8 border-b border-gray-700 pb-4">
+            <div>
+                <h1 class="text-3xl font-bold text-blue-400">Multi-Persona AI Gateway</h1>
+                <p class="text-gray-400 text-sm mt-2">Use prefixes like <code class="text-blue-300">@pega</code> or <code class="text-blue-300">@code</code> to override automatic routing.</p>
+            </div>
+            <a href="/logs" download="route_log.jsonl" 
+               class="bg-gray-800 hover:bg-gray-700 text-gray-300 border border-gray-600 px-4 py-2 rounded-lg text-sm font-semibold transition-all shadow-sm flex items-center gap-2">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                Download Logs
+            </a>
+        </header>
+        
+        <div id="chat-box" class="space-y-6 mb-8 h-[500px] overflow-y-auto p-6 bg-gray-800 rounded-xl shadow-2xl border border-gray-700">
+            </div>
+
+        <div class="flex gap-3 bg-gray-800 p-4 rounded-xl border border-gray-700">
+            <input type="text" id="user-input" 
+                   class="flex-1 bg-gray-700 border border-gray-600 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-blue-500" 
+                   placeholder="Type your message or use @tag..."
+                   onkeypress="if(event.key === 'Enter') sendMessage()">
+            <button onclick="sendMessage()" class="bg-blue-600 hover:bg-blue-500 px-8 py-3 rounded-lg font-semibold transition-all">Send</button>
+        </div>
+    </div>
+
+    <script>
+        async function sendMessage() {
+            const input = document.getElementById('user-input');
+            const chatBox = document.getElementById('chat-box');
+            if (!input.value.trim()) return;
+
+            const userMsg = input.value;
+            input.value = '';
+
+            chatBox.innerHTML += `
+                <div class="flex justify-end">
+                    <div class="max-w-[80%] bg-blue-700 text-white px-4 py-2 rounded-2xl rounded-tr-none shadow-md">${userMsg}</div>
+                </div>`;
+
+            try {
+                const res = await fetch('/chat', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({message: userMsg})
+                });
+                const data = await res.json();
+
+                const tagColor = data.override ? 'text-yellow-400' : 'text-green-400';
+                const tagLabel = data.override ? 'MANUAL OVERRIDE' : 'AI CLASSIFIED';
+
+                chatBox.innerHTML += `
+                    <div class="flex flex-col items-start">
+                        <div class="flex items-center gap-2 mb-1 px-1">
+                            <span class="text-[10px] font-bold tracking-widest uppercase ${tagColor}">${tagLabel}</span>
+                            <span class="text-[10px] text-gray-500">•</span>
+                            <span class="text-[10px] text-gray-400 font-mono">${data.intent.toUpperCase()} (${(data.confidence * 100).toFixed(0)}%)</span>
+                        </div>
+                        <div class="max-w-[90%] bg-gray-700 text-gray-100 px-4 py-3 rounded-2xl rounded-tl-none border border-gray-600 shadow-sm leading-relaxed">
+                            ${data.response.replace(/\n/g, '<br>')}
+                        </div>
+                    </div>`;
+                
+                chatBox.scrollTop = chatBox.scrollHeight;
+            } catch (err) {
+                console.error("Connection failed", err);
+            }
+        }
+    </script>
+</body>
+</html>
